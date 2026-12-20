@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{code} {
+      function signed() {
+        return request.auth != null && code.matches('[0-9]{6}');
+      }
+      allow get: if signed();
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['host','guest','createdAt'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.guest == null
+        && request.resource.data.createdAt == request.time;
+      allow update: if signed()
+        && resource.data.host != request.auth.uid
+        && resource.data.guest == null
+        && request.resource.data.guest == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest']);
+    }
+  }
+}

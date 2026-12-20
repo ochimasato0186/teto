@@ -1,69 +1,229 @@
-import Image from "next/image";
+"use client";
+
+import ClearBurst from "@/components/ClearBurst";
+import TouchControls, { RotationControls } from "@/components/TouchControls";
+import GameBoard from "@/components/GameBoard";
+
+import { useGame } from "@/hooks/useGame";
+
+import { BLOCK_COLORS } from "@/lib/blocks";
+
+import type { Block } from "@/types/game";
+
+function BlockPreview({
+  block,
+}: {
+  block: Block | null;
+}) {
+  return (
+    <div className="flex h-24 items-center justify-center">
+      {block && (
+        <div>
+          {block.shape.map((row, y) => (
+            <div key={y} className="flex">
+              {row.map((value, x) => (
+                <div
+                  key={x}
+                  className="m-[1px] h-5 w-5 rounded-sm"
+                  style={{
+                    backgroundColor: value
+                      ? BLOCK_COLORS[block.color]
+                      : "transparent",
+                  }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Home() {
+  const game = useGame();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="arena flex min-h-dvh flex-col items-center justify-center gap-5 p-5">
+
+      <h1 className="text-3xl font-black tracking-widest">
+        BLOCK BATTLE
+      </h1>
+
+      <div className="playfield flex items-start gap-5">
+
+        {/* 左側 */}
+        <div className="side flex w-36 flex-col gap-4">
+
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="text-center font-bold">
+              HOLD
+            </h2>
+
+            <BlockPreview block={game.holdBlock} />
+          </div>
+
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="mb-4 font-bold">
+              STATUS
+            </h2>
+
+            <p className="text-sm text-green-400">
+              HP
+            </p>
+
+            <p className="text-xl font-bold">
+              {game.player.hp} / {game.player.maxHp}
+            </p>
+
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-700">
+              <div
+                className="h-full bg-green-500 transition-all"
+                style={{
+                  width: `${
+                    (game.player.hp /
+                      game.player.maxHp) *
+                    100
+                  }%`,
+                }}
+              />
+            </div>
+
+            <p className="mt-5 text-sm text-blue-400">
+              SHIELD
+            </p>
+
+            <p className="text-xl font-bold">
+              {game.player.shield}
+            </p>
+
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-700">
+              <div
+                className="h-full bg-blue-500 transition-all"
+                style={{
+                  width: `${
+                    (game.player.shield /
+                      game.player.maxShield) *
+                    100
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <p className="text-sm text-slate-400">
+              LINES
+            </p>
+
+            <p className="text-3xl font-black">
+              {game.lines}
+            </p>
+
+            <p className="mt-4 text-sm text-red-400">
+              ATTACK
+            </p>
+
+            <p className="text-3xl font-black">
+              {game.totalAttack}
+            </p>
+          </div>
+          <div className="touch-pad"><TouchControls game={game} /></div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* 中央ゲーム盤 */}
+        <div className="board-frame relative w-[min(320px,40vw,38dvh)]">
+          <GameBoard
+            board={game.board}
+            activeBlock={game.activeBlock}
+          />
+
+          <ClearBurst burst={game.burst} />
+
+          {!game.playing && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 rounded-lg bg-black/70">
+
+              {game.gameOver && (
+                <h2 className="text-3xl font-black text-red-500">
+                  GAME OVER
+                </h2>
+              )}
+
+              <button
+                onClick={game.startGame}
+                className="rounded-xl bg-blue-600 px-8 py-4 text-xl font-black text-white hover:bg-blue-500"
+              >
+                {game.gameOver ? "RETRY" : "START"}
+              </button>
+            </div>
+          )}
         </div>
-      </main>
-    </div>
+
+        {/* 右側 */}
+        <div className="side flex w-36 flex-col gap-4">
+
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="text-center font-bold">
+              NEXT
+            </h2>
+
+            <BlockPreview block={game.nextBlock} />
+          </div>
+
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="mb-4 font-bold">
+              EFFECT
+            </h2>
+
+            <div className="space-y-3 text-sm font-bold">
+              <p className="text-red-400">
+                攻撃 +{game.lastEffect.attack}
+              </p>
+
+              <p className="text-blue-400">
+                防御 +{game.lastEffect.defense}
+              </p>
+
+              <p className="text-green-400">
+                回復 +{game.lastEffect.heal}
+              </p>
+            </div>
+          </div>
+
+          <div className="keyboard-help rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="mb-3 font-bold">
+              操作方法
+            </h2>
+
+            <div className="space-y-2 text-xs text-slate-300">
+              <p>← →　移動</p>
+              <p>↓　高速落下</p>
+              <p>↑　右回転</p>
+              <p>Z　左回転</p>
+              <p>Space　瞬間落下</p>
+              <p>Shift　保持</p>
+            </div>
+          </div>
+          <div className="touch-pad"><RotationControls game={game} /></div>
+        </div>
+      </div>
+      <style>{`
+        .touch-pad { display: none; }
+        @media (any-pointer: coarse) {
+          .arena { padding: 8px; gap: 8px; }
+          .arena h1 { font-size: 20px; line-height: 24px; }
+          .arena .playfield { align-items: stretch; gap: 14px; }
+          .arena .board-frame { width: min(320px, 40vw, calc(50dvh - 28px)); align-self: center; }
+          .arena .side { width: clamp(148px, 22vw, 210px); gap: 8px; }
+          .arena .side > div:not(.touch-pad) { padding: 8px 12px; }
+          .arena .side .h-24 { height: 52px; }
+          .arena .side .mb-4 { margin-bottom: 4px; }
+          .arena .side .mt-5, .arena .side .mt-4 { margin-top: 4px; }
+          .arena .side .text-3xl { font-size: 20px; line-height: 24px; }
+          .arena .keyboard-help { display: none; }
+          .arena .touch-pad { display: block; margin-top: auto; }
+        }
+      `}</style>
+    </main>
   );
 }
