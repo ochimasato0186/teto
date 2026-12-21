@@ -4,11 +4,11 @@ import { collection, onSnapshot, orderBy, query, serverTimestamp, addDoc } from 
 import type { enter } from "@/lib/firebase";
 import { score, type EventData } from "@/lib/score";
 import { useGame } from "@/hooks/useGame";
+import { Life, Reaction, Waiting, Result, Countdown } from "./DuelUI";
 import Arena from "./Arena";
 
 type Room = Awaited<ReturnType<typeof enter>>;
 type MatchState = ReturnType<typeof score>;
-const button = "rounded-xl bg-blue-600 px-5 py-3 font-bold disabled:opacity-50";
 
 export default function Match({room}: {room: Room}) {
   const [state,setState] = useState<MatchState>();
@@ -29,14 +29,12 @@ export default function Match({room}: {room: Room}) {
   },[room]);
 
   if (error) return <main className="p-10">{error} <a href="/room">戻る</a></main>;
-  if (!state) return <main className="grid min-h-dvh place-content-center gap-6 text-center">
-    <p>ルームコード</p><b className="text-5xl tracking-widest text-cyan-300">{room.id}</b>
-    <p>対戦相手を待っています</p><a href="/room">戻る</a></main>;
+  if (!state) return <Waiting id={room.id} />;
   return <Round key={state.round} room={room} state={state} fail={fail} />;
 }
 
 function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:string)=>void}) {
-  const game = useGame();
+  const game = useGame(state.winner >= 0);
   const {startGame,clears,gameOver} = game;
   const {side,ref} = room;
   const {round,start,winner,players,closed,votes} = state;
@@ -71,23 +69,24 @@ function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:stri
     if (gameOver && !lost.current) { lost.current = true; send("lose"); }
   });
 
-  if (winner >= 0) return <main className="grid min-h-dvh place-content-center gap-6 text-center">
-    <p>ROUND {round}</p>
-    <h1 className="text-5xl font-black">{winner===side ? "YOU WIN" : "YOU LOSE"}</h1>
-    <p>{game.lines} LINES　/　攻撃 {game.totalAttack}</p>
-    {closed ? <p>対戦終了</p> : <button className={button} disabled={votes[side]} onClick={()=>send("again")}>
-      {votes[side] ? "相手を待っています" : votes[1-side] ? "再戦を受ける" : "再戦する"}</button>}
-    <button onClick={async()=>{if (!closed) await send("exit"); location.assign("/room");}}>ルームに戻る</button>
-  </main>;
+  if (winner >= 0) return (
+    <Result won={winner === side} round={round} lines={game.lines}
+      attack={game.totalAttack} hp={players[side].hp} closed={closed}
+      voted={votes[side]} invited={votes[1-side]}
+      again={()=>send("again")}
+      leave={async()=>{ if (!closed) await send("exit"); location.assign("/room"); }} />
+  );
+
   return <div className="duel">
-    <header className="flex items-center justify-center gap-5 py-3 font-bold">
-      <span>ROUND {round}</span><span className="text-red-300">相手 HP {opponent.hp}</span>
-      <span className="text-blue-300">防御 {opponent.shield}</span>
-      <button onClick={()=>{if(confirm("降参して退出しますか？")) send("exit");}}>退出</button>
+    <header className="duel-hud">
+      <Life player={players[side]} />
+      <div className="round-mark">ROUND {round}
+        <button type="button" onClick={()=>{if(confirm("降参して退出しますか？")) send("exit");}}>降参</button>
+      </div>
+      <Life player={opponent} enemy />
     </header>
-    {count ? <div className="grid h-[70dvh] place-content-center text-center">READY
-      <strong className="text-9xl text-cyan-300">{count}</strong></div>
-      : <Arena online game={{...game,player:players[side]}} />}
-    {gameOver && <p className="text-center">結果を同期中…</p>}
+    <Reaction hp={players[side].hp} shield={players[side].shield} />
+    {count ? <Countdown count={count} /> : <Arena online game={{...game,player:players[side]}} />}
+    {gameOver && <p role="status" className="fixed inset-x-0 top-1/2 bg-slate-950 p-3 text-center">結果を同期中…</p>}
   </div>;
 }

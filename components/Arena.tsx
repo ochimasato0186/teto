@@ -16,7 +16,8 @@ function BlockPreview({
   block: Block | null;
 }) {
   return (
-    <div className="flex h-24 items-center justify-center">
+    <div className="preview-grid flex h-24 items-center justify-center">
+      {!block && <span className="text-slate-500">—</span>}
       {block && (
         <div>
           {block.shape.map((row, y) => (
@@ -24,7 +25,7 @@ function BlockPreview({
               {row.map((value, x) => (
                 <div
                   key={x}
-                  className="m-[1px] h-5 w-5 rounded-sm"
+                  className={value ? "preview-tile" : "preview-gap"}
                   style={{
                     backgroundColor: value
                       ? BLOCK_COLORS[block.color]
@@ -56,12 +57,13 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
 
           <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
             <h2 className="text-center font-bold">
-              HOLD
+              HOLD {game.holdBlock && !game.canHold && <small className="text-amber-300">使用済</small>}
             </h2>
 
             <BlockPreview block={game.holdBlock} />
           </div>
 
+          {!online && (
           <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
             <h2 className="mb-4 font-bold">
               STATUS
@@ -109,6 +111,7 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
               />
             </div>
           </div>
+          )}
 
           <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
             <p className="text-sm text-slate-400">
@@ -216,7 +219,7 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
           .arena .board-frame { width: min(320px, 40vw, calc(50dvh - 28px)); align-self: center; }
           .arena .side { width: clamp(148px, 22vw, 210px); gap: 8px; }
           .arena .side > div:not(.touch-pad) { padding: 8px 12px; }
-          .arena .side .h-24 { height: 52px; }
+          .arena .side .h-24 { height: 72px; }
           .arena .side .mb-4 { margin-bottom: 4px; }
           .arena .side .mt-5, .arena .side .mt-4 { margin-top: 4px; }
           .arena .side .text-3xl { font-size: 20px; line-height: 24px; }

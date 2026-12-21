@@ -269,7 +269,7 @@ function gameReducer(
   }
 }
 
-export function useGame() {
+export function useGame(paused = false) {
   const [state, dispatch] = useReducer(
     gameReducer,
     undefined,
@@ -324,18 +324,18 @@ export function useGame() {
 
   // 自動落下
   useEffect(() => {
-    if (!state.playing) return;
+    if (!state.playing || paused) return;
 
     const timer = setInterval(() => {
       moveDown();
     }, 700);
 
     return () => clearInterval(timer);
-  }, [state.playing, moveDown]);
+  }, [state.playing, moveDown, paused]);
 
   // キーボード操作
   useEffect(() => {
-    if (!state.playing) return;
+    if (!state.playing || paused) return;
 
     function handleKeyDown(event: KeyboardEvent) {
       const keys = [
@@ -402,6 +402,7 @@ export function useGame() {
       );
     };
   }, [
+    paused,
     state.playing,
     moveLeft,
     moveRight,
