@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ClearBurst from "@/components/ClearBurst";
 import TouchControls, { RotationControls } from "@/components/TouchControls";
 import GameBoard from "@/components/GameBoard";
@@ -41,13 +42,13 @@ function BlockPreview({
   );
 }
 
-export default function Arena({game, online = false}: {game: ReturnType<typeof useGame>; online?: boolean}) {
+export default function Arena({game, online = false, rival}: {rival?: React.ReactNode; game: ReturnType<typeof useGame>; online?: boolean}) {
 
   return (
     <main className="arena flex min-h-dvh flex-col items-center justify-center gap-5 p-5">
 
       <h1 className="text-3xl font-black tracking-widest">
-        {online ? "BLOCK BATTLE" : <a href="/room" className="text-cyan-300">オンライン対戦 →</a>}
+        {online ? "BLOCK BATTLE" : <span className="flex gap-5 text-lg tracking-normal"><Link href="/cpu" className="text-amber-300">CPU対戦</Link><Link href="/room" className="text-cyan-300">オンライン対戦 →</Link></span>}
       </h1>
 
       <div className="playfield flex items-start gap-5">
@@ -172,9 +173,8 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
             <BlockPreview block={game.nextBlock} />
           </div>
 
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
-            <h2 className="mb-4 font-bold">
-              EFFECT
+          <div className="effects-panel rounded-xl border border-slate-700 bg-slate-900 p-4">
+            <h2 className="mb-4 font-bold">EFFECT
             </h2>
 
             <div className="space-y-3 text-sm font-bold">
@@ -192,7 +192,7 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
             </div>
           </div>
 
-          <div className="keyboard-help rounded-xl border border-slate-700 bg-slate-900 p-4">
+          {rival ?? <div className="keyboard-help rounded-xl border border-slate-700 bg-slate-900 p-4">
             <h2 className="mb-3 font-bold">
               操作方法
             </h2>
@@ -205,7 +205,7 @@ export default function Arena({game, online = false}: {game: ReturnType<typeof u
               <p>Space　瞬間落下</p>
               <p>Shift　保持</p>
             </div>
-          </div>
+          </div>}
           <div className="touch-pad"><RotationControls game={game} /></div>
         </div>
       </div>

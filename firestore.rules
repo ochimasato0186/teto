@@ -2,21 +2,57 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /rooms/{code} {
+      function uid() { return request.auth.uid; }
       function signed() {
         return request.auth != null && code.matches('[0-9]{6}');
       }
+      function mine(r) {
+        return request.auth != null && (r.host == uid() || r.guest == uid());
+      }
+      function changed(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+      function waiting(r) {
+        return r.guest == null && request.time < r.createdAt + duration.value(10,'m');
+      }
+      function live(r) {
+        return r.guest != null && !('retired' in r) && !('disconnected' in r);
+      }
+      function last(r, field) { return r.get(field,r.started); }
+      function expired(r) {
+        return r.guest == null ? !waiting(r) :
+          (request.time >= last(r,'hostAt') + duration.value(10,'m') &&
+           request.time >= last(r,'guestAt') + duration.value(10,'m'));
+      }
+      function heartbeat(r) {
+        let key = r.host == uid() ? 'hostAt' : 'guestAt';
+        return live(r) && changed([key]) && request.resource.data[key] == request.time;
+      }
+      function timeout(r) {
+        let host = r.host == uid();
+        return live(r) && changed(['disconnected'])
+          && request.resource.data.disconnected == (host ? r.guest : r.host)
+          && request.time >= last(r,host ? 'guestAt' : 'hostAt') + duration.value(60,'s')
+          && request.time < last(r,host ? 'hostAt' : 'guestAt') + duration.value(30,'s');
+      }
       allow get: if signed();
+      allow list: if mine(resource.data) && request.query.limit <= 50;
       allow create: if signed()
-        && request.resource.data.keys().hasOnly(['host','guest','createdAt'])
-        && request.resource.data.host == request.auth.uid
+        && request.resource.data.keys().hasOnly(['host','guest','createdAt','version'])
+        && request.resource.data.get('version',3) == 3
+        && request.resource.data.host == uid()
         && request.resource.data.guest == null
         && request.resource.data.createdAt == request.time;
-      allow update: if signed()
-        && resource.data.host != request.auth.uid
-        && resource.data.guest == null
-        && request.resource.data.guest == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest','started'])
-        && request.resource.data.started == request.time;
+      allow update: if signed() && (
+        (waiting(resource.data) && resource.data.host != uid()
+          && request.resource.data.guest == uid()
+          && changed(['guest','started']) && request.resource.data.started == request.time)
+        || (mine(resource.data) && resource.data.get('version',0) == 3 && (
+          heartbeat(resource.data) || timeout(resource.data)
+          || (resource.data.guest != null && expired(resource.data)
+            && changed(['retired']) && request.resource.data.retired == true))));
+      allow delete: if signed() && mine(resource.data) && resource.data.get('version',0) == 3
+        && (resource.data.guest == null || resource.data.get('retired',false));
 
       match /events/{id} {
         function roomData() {
@@ -39,7 +75,8 @@ service cloud.firestore {
             && e.attack*3 + (e.defense + e.heal)*5 <= 600;
         }
         allow read: if member();
-        allow create: if member() && valid();
+        allow create: if member() && live(roomData()) && valid();
+        allow delete: if member() && roomData().get('retired',false);
       }
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { collection, onSnapshot, orderBy, query, serverTimestamp, addDoc } from "firebase/firestore";
+import { useConnection } from "@/hooks/useConnection";
+import { deleteDoc, collection, onSnapshot, orderBy, query, serverTimestamp, addDoc } from "firebase/firestore";
 import type { enter } from "@/lib/firebase";
 import { score, type EventData } from "@/lib/score";
 import { useGame } from "@/hooks/useGame";
@@ -12,13 +13,14 @@ type MatchState = ReturnType<typeof score>;
 
 export default function Match({room}: {room: Room}) {
   const [state,setState] = useState<MatchState>();
+  const {notice,lost,missing}=useConnection(room,!!state?.closed);
   const [error,fail] = useState("");
   useEffect(() => {
     let stop: (()=>void) | undefined;
     const report = (e: Error) => fail("[R2 / 部屋の監視] "+e.message);
-    const unsub = onSnapshot(room.ref, snap => {
+    const unsub = onSnapshot(room.ref, {includeMetadataChanges:true}, snap => {
       const start = snap.data()?.started?.toMillis();
-      if (!start || stop) return;
+      if (!start || stop || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
       stop = onSnapshot(query(collection(room.ref,"events"),orderBy("at")),
         {includeMetadataChanges:true}, list => {
           if (!list.metadata.fromCache)
@@ -28,13 +30,23 @@ export default function Match({room}: {room: Room}) {
     return () => { unsub(); stop?.(); };
   },[room]);
 
+  if (missing || lost) return <main className="duel-scene">
+    <div>
+      <h1 className="text-3xl font-black">{missing?"ルームの期限が切れました":state && state.winner>=0?"対戦終了":lost===room.uid?"切断負け":"切断勝ち"}</h1>
+      <p className="mt-4">{missing?"もう一度ルームを作成してください":lost===room.uid?"通信が60秒以上途絶えました":"相手の通信が60秒以上途絶えました"}</p>
+      <a href="/room" className="duel-back">ルームに戻る</a>
+    </div>
+  </main>;
   if (error) return <main className="p-10">{error} <a href="/room">戻る</a></main>;
-  if (!state) return <Waiting id={room.id} />;
-  return <Round key={state.round} room={room} state={state} fail={fail} />;
+  if (!state) return <Waiting id={room.id} cancel={async()=>{
+    try {await deleteDoc(room.ref);location.assign("/room");}
+    catch {fail("待機を終了できませんでした。入室状況を確認してください");}
+  }} />;
+  return <Round key={state.round} room={room} state={state} notice={notice} fail={fail} />;
 }
 
-function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:string)=>void}) {
-  const game = useGame(state.winner >= 0);
+function Round({room,state,notice,fail}: {notice:string; room: Room; state: MatchState; fail:(msg:string)=>void}) {
+  const game = useGame(state.winner >= 0 || !!notice);
   const {startGame,clears,gameOver} = game;
   const {side,ref} = room;
   const {round,start,winner,players,closed,votes} = state;
@@ -69,6 +81,7 @@ function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:stri
     if (gameOver && !lost.current) { lost.current = true; send("lose"); }
   });
 
+  if (winner >= 0 && notice && !closed) return <main className="duel-scene"><div><p role="status">{notice}</p><a className="duel-back" href="/room">ルームに戻る</a></div></main>;
   if (winner >= 0) return (
     <Result won={winner === side} round={round} lines={game.lines}
       attack={game.totalAttack} hp={players[side].hp} closed={closed}
@@ -86,7 +99,12 @@ function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:stri
       <Life player={opponent} enemy />
     </header>
     <Reaction hp={players[side].hp} shield={players[side].shield} />
-    {count ? <Countdown count={count} /> : <Arena online game={{...game,player:players[side]}} />}
+    {count ? <Countdown count={count} /> : <Arena online game={{...game,playing:game.playing && !notice,player:players[side]}} />}
+    {notice && <div role="status" className="fixed inset-0 z-30 grid place-content-center bg-slate-950/85 p-5 text-center">
+      <b className="text-xl text-cyan-200">{notice}</b>
+      <p className="mt-3">この画面のままお待ちください</p>
+      <a href="/room" className="duel-back">退出してルームに戻る</a>
+    </div>}
     {gameOver && <p role="status" className="fixed inset-x-0 top-1/2 bg-slate-950 p-3 text-center">結果を同期中…</p>}
   </div>;
 }

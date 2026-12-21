@@ -1,3 +1,4 @@
+import { cleanup, WAIT } from "./presence";
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import {
@@ -22,12 +23,14 @@ export async function enter(code: string, create: boolean) {
     await user.getIdToken(true);
     const uid = user.uid;
     const db = getFirestore(app);
+    void cleanup(db,uid).catch(e=>console.warn("Room cleanup skipped",e));
     if (!create) {
       stage = "部屋の読取";
       if (!/^[0-9]{6}$/.test(code)) throw Error("合言葉は数字6桁です");
       const ref = doc(db,"rooms",code);
       const data = (await getDocFromServer(ref)).data();
       if (!data) throw Error("部屋が見つかりません");
+      if (data.version!==3 || data.retired || data.disconnected || Date.now()-data.createdAt.toMillis()>=WAIT) throw Error("期限切れです。新しいルームを作成してください");
       if (data.host === uid) throw Error("作成者と同じアカウントです");
       if (data.guest !== null) throw Error("この部屋は満員です");
       stage = "参加登録";
@@ -48,7 +51,7 @@ export async function enter(code: string, create: boolean) {
       const ref=doc(db,"rooms",id);
       const ok=await runTransaction(db,async tx=>{
         if ((await tx.get(ref)).exists()) return false;
-        tx.set(ref,{host:uid,guest:null,createdAt:serverTimestamp()});
+        tx.set(ref,{version:3,host:uid,guest:null,createdAt:serverTimestamp()});
         return true;
       });
       if (ok) return {id,ref,uid,side:0};
