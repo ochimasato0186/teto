@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
-import { getFirestore, doc, runTransaction, serverTimestamp, onSnapshot } from "firebase/firestore";
+import { getFirestore, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 
 export async function enter(code: string, create: boolean) {
   const config = {
@@ -28,12 +28,12 @@ export async function enter(code: string, create: boolean) {
         if (!data) throw Error("部屋が見つかりません");
         if (data.host === uid) throw Error("別の端末か別のブラウザから参加してください");
         if (data.guest && data.guest !== uid) throw Error("満員です");
-        if (!data.guest) tx.update(ref, {guest: uid});
+        if (data.guest) throw Error("入室済みです。新しい部屋を作成してください");
+        tx.update(ref, {guest: uid, started: serverTimestamp()});
       }
       return true;
     });
-    if (ok) return {id, watch: (update: (ready: boolean) => void, fail: (e: Error) => void) =>
-      onSnapshot(ref, s => update(!!s.data()?.guest), fail)};
+    if (ok) return {id, ref, uid, side: create ? 0 : 1};
   }
   throw Error("もう一度作成してください");
 }

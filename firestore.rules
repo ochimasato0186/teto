@@ -15,7 +15,32 @@ service cloud.firestore {
         && resource.data.host != request.auth.uid
         && resource.data.guest == null
         && request.resource.data.guest == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest','started'])
+        && request.resource.data.started == request.time;
+
+      match /events/{id} {
+        function roomData() {
+          return get(/databases/$(database)/documents/rooms/$(code)).data;
+        }
+        function member() {
+          let r = roomData();
+          return request.auth != null && r.guest != null
+            && request.auth.uid in [r.host, r.guest];
+        }
+        function valid() {
+          let e = request.resource.data;
+          return e.keys().hasOnly(['side','round','at','kind','attack','defense','heal'])
+            && e.at == request.time && e.round is int && e.round > 0
+            && e.side == (roomData().host == request.auth.uid ? 0 : 1)
+            && e.kind in ['clear','lose','again','exit']
+            && e.attack is int && e.attack >= 0 && e.attack % 5 == 0
+            && e.defense is int && e.defense >= 0 && e.defense % 3 == 0
+            && e.heal is int && e.heal >= 0 && e.heal % 3 == 0
+            && e.attack*3 + (e.defense + e.heal)*5 <= 600;
+        }
+        allow read: if member();
+        allow create: if member() && valid();
+      }
     }
   }
 }

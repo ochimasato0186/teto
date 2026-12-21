@@ -39,12 +39,14 @@ interface GameState {
   lastEffect: BattleEffect;
   totalAttack: number;
   lines: number;
+  clears: BattleEffect[];
   burst: { rows: Board; indices: number[]; effect: BattleEffect } | null;
   gameOver: boolean;
   playing: boolean;
 }
 
 type Action =
+  | {type: 'SYNC'; player: PlayerStatus}
   | { type: "START"; first: Block; next: Block }
   | { type: "LEFT" }
   | { type: "RIGHT" }
@@ -69,6 +71,7 @@ function createInitialState(): GameState {
     },
     totalAttack: 0,
     lines: 0,
+    clears: [],
     burst: null,
     gameOver: false,
     playing: false,
@@ -114,6 +117,7 @@ function lockBlock(
     lastEffect:
       clearedCount > 0 ? effect : state.lastEffect,
     totalAttack: state.totalAttack + effect.attack,
+    clears: clearedCount ? [...state.clears, effect] : state.clears,
     lines: state.lines + clearedCount,
     burst: clearedCount ? {
       rows: clearedRows,
@@ -136,6 +140,7 @@ function gameReducer(
   state: GameState,
   action: Action
 ): GameState {
+  if (action.type === "SYNC") return {...state, player: action.player};
   if (action.type === "START") {
     return {
       ...createInitialState(),
@@ -271,6 +276,7 @@ export function useGame() {
     createInitialState
   );
 
+  const sync = useCallback((player: PlayerStatus) => dispatch({type:"SYNC",player}), []);
   const startGame = useCallback(() => {
     dispatch({
       type: "START",
@@ -408,6 +414,7 @@ export function useGame() {
 
   return {
     ...state,
+    sync,
     startGame,
     moveLeft,
     moveRight,
