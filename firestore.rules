@@ -38,7 +38,8 @@ service cloud.firestore {
       allow get: if signed();
       allow list: if mine(resource.data) && request.query.limit <= 50;
       allow create: if signed()
-        && request.resource.data.keys().hasOnly(['host','guest','createdAt','version'])
+        && request.resource.data.keys().hasOnly(['host','guest','createdAt','version','hostSkill'])
+        && request.resource.data.get('hostSkill',0) in [0,1,2,3,4,5,6]
         && request.resource.data.get('version',3) == 3
         && request.resource.data.host == uid()
         && request.resource.data.guest == null
@@ -46,7 +47,9 @@ service cloud.firestore {
       allow update: if signed() && (
         (waiting(resource.data) && resource.data.host != uid()
           && request.resource.data.guest == uid()
-          && changed(['guest','started']) && request.resource.data.started == request.time)
+          && request.resource.data.get('guestSkill',0) in [0,1,2,3,4,5,6]
+          && (resource.data.get('hostSkill',0)==0) == (request.resource.data.get('guestSkill',0)==0)
+          && changed(['guest','started','guestSkill']) && request.resource.data.started == request.time)
         || (mine(resource.data) && resource.data.get('version',0) == 3 && (
           heartbeat(resource.data) || timeout(resource.data)
           || (resource.data.guest != null && expired(resource.data)
@@ -65,14 +68,16 @@ service cloud.firestore {
         }
         function valid() {
           let e = request.resource.data;
-          return e.keys().hasOnly(['side','round','at','kind','attack','defense','heal'])
+          return e.keys().hasOnly(['side','round','at','kind','attack','defense','heal','lines'])
             && e.at == request.time && e.round is int && e.round > 0
             && e.side == (roomData().host == request.auth.uid ? 0 : 1)
-            && e.kind in ['clear','lose','again','exit']
+            && e.kind in ['clear','lose','again','exit','skill']
+            && (e.kind != 'skill' || roomData().get('hostSkill',0) > 0)
+            && e.get('lines',0) is int && e.get('lines',0) >= 0 && e.get('lines',0) <= 20
             && e.attack is int && e.attack >= 0 && e.attack % 5 == 0
             && e.defense is int && e.defense >= 0 && e.defense % 3 == 0
             && e.heal is int && e.heal >= 0 && e.heal % 3 == 0
-            && e.attack*3 + (e.defense + e.heal)*5 <= 600;
+            && e.attack*3 + (e.defense + e.heal)*5 <= 150 * e.get('lines',4);
         }
         allow read: if member();
         allow create: if member() && live(roomData()) && valid();

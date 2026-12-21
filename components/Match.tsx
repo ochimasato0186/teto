@@ -6,6 +6,7 @@ import type { enter } from "@/lib/firebase";
 import { score, type EventData } from "@/lib/score";
 import { useGame } from "@/hooks/useGame";
 import { Life, Reaction, Waiting, Result, Countdown } from "./DuelUI";
+import {SkillPad,useSkillClock,useWalls} from "./SkillPanel";
 import Arena from "./Arena";
 
 type Room = Awaited<ReturnType<typeof enter>>;
@@ -21,10 +22,11 @@ export default function Match({room}: {room: Room}) {
     const unsub = onSnapshot(room.ref, {includeMetadataChanges:true}, snap => {
       const start = snap.data()?.started?.toMillis();
       if (!start || stop || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+      const picks=[snap.data()?.hostSkill??0,snap.data()?.guestSkill??0];
       stop = onSnapshot(query(collection(room.ref,"events"),orderBy("at")),
         {includeMetadataChanges:true}, list => {
           if (!list.metadata.fromCache)
-            setState(score(start,list.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>d.data() as EventData)));
+            setState(score(start,list.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>d.data() as EventData),picks));
         }, e=>fail("[R2 / 対戦データ読取] "+e.message));
     },report);
     return () => { unsub(); stop?.(); };
@@ -46,7 +48,10 @@ export default function Match({room}: {room: Room}) {
 }
 
 function Round({room,state,notice,fail}: {notice:string; room: Room; state: MatchState; fail:(msg:string)=>void}) {
-  const game = useGame(state.winner >= 0 || !!notice);
+  const p=state.powers[room.side];
+  const now=useSkillClock(!!p.id && state.winner<0);
+  const game = useGame(state.winner >= 0 || !!notice,p.fast>now);
+  useWalls(p.walls,game.playing,game.addWall);
   const {startGame,clears,gameOver} = game;
   const {side,ref} = room;
   const {round,start,winner,players,closed,votes} = state;
@@ -84,7 +89,7 @@ function Round({room,state,notice,fail}: {notice:string; room: Room; state: Matc
   if (winner >= 0 && notice && !closed) return <main className="duel-scene"><div><p role="status">{notice}</p><a className="duel-back" href="/room">ルームに戻る</a></div></main>;
   if (winner >= 0) return (
     <Result won={winner === side} round={round} lines={game.lines}
-      attack={game.totalAttack} hp={players[side].hp} closed={closed}
+      attack={p.damage} hp={players[side].hp} closed={closed}
       voted={votes[side]} invited={votes[1-side]}
       again={()=>send("again")}
       leave={async()=>{ if (!closed) await send("exit"); location.assign("/room"); }} />
@@ -99,7 +104,8 @@ function Round({room,state,notice,fail}: {notice:string; room: Room; state: Matc
       <Life player={opponent} enemy />
     </header>
     <Reaction hp={players[side].hp} shield={players[side].shield} />
-    {count ? <Countdown count={count} /> : <Arena online game={{...game,playing:game.playing && !notice,player:players[side]}} />}
+    {count ? <Countdown count={count} /> : <Arena online power={p} skill={p.id ? <SkillPad p={p} enemy={state.powers[1-side]} hp={players[side].hp} now={now}
+        enabled={game.playing && !notice} fire={()=>send("skill")}/> : undefined} game={{...game,totalAttack:p.damage,playing:game.playing && !notice,player:players[side]}} />}
     {notice && <div role="status" className="fixed inset-0 z-30 grid place-content-center bg-slate-950/85 p-5 text-center">
       <b className="text-xl text-cyan-200">{notice}</b>
       <p className="mt-3">この画面のままお待ちください</p>

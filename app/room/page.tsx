@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {Pick} from "@/components/SkillPanel";
 import Match from "@/components/Match";
 import { enter } from "@/lib/firebase";
 
@@ -11,6 +12,7 @@ function normalizeCode(value: string) {
 const button = "min-h-14 w-full rounded-xl px-4 py-3 text-lg font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed";
 
 export default function RoomPage() {
+  const [skill,choose]=useState(0);
   const [code, setCode] = useState("");
   const [room, setRoom] = useState<Awaited<ReturnType<typeof enter>> | null>(null);
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
@@ -21,7 +23,7 @@ export default function RoomPage() {
     setBusy(create ? "create" : "join");
     setError("");
     try {
-      setRoom(await enter(code, create));
+      setRoom(await enter(code, create, skill));
     } catch (e) {
       setError(e instanceof Error ? e.message : "接続に失敗しました");
     } finally {
@@ -45,6 +47,7 @@ export default function RoomPage() {
           </h1>
           <p className="mt-2 text-sm text-slate-300">1対1 オンライン対戦</p>
         </header>
+        <Pick id={skill} choose={choose}/>
 
         <button type="button" disabled={!!busy} onClick={() => connect(true)}
           className={button + " bg-blue-600 hover:bg-blue-500 disabled:opacity-60"}>

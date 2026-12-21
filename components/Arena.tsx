@@ -1,5 +1,7 @@
 "use client";
 
+import {useMemo} from "react";
+import type {Power} from "@/lib/skills";
 import Link from "next/link";
 import ClearBurst from "@/components/ClearBurst";
 import TouchControls, { RotationControls } from "@/components/TouchControls";
@@ -42,8 +44,15 @@ function BlockPreview({
   );
 }
 
-export default function Arena({game, online = false, rival}: {rival?: React.ReactNode; game: ReturnType<typeof useGame>; online?: boolean}) {
+export default function Arena({game, online = false, rival, skill, power}: {power?:Power; skill?: React.ReactNode; rival?: React.ReactNode; game: ReturnType<typeof useGame>; online?: boolean}) {
 
+  const confirmed=power?.id && power.cleared===game.clears.length ? power.last : null;
+  const {attack,defense,heal}=confirmed??game.lastEffect;
+  const burst=game.burst;
+  const show=Boolean(confirmed);
+  const pending=!!power?.id && !confirmed;
+  const display=useMemo(()=>pending?null:show && burst?
+    {...burst,effect:{attack,defense,heal}}:burst,[pending,show,burst,attack,defense,heal]);
   return (
     <main className="arena flex min-h-dvh flex-col items-center justify-center gap-5 p-5">
 
@@ -114,7 +123,7 @@ export default function Arena({game, online = false, rival}: {rival?: React.Reac
           </div>
           )}
 
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+          {skill ?? <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
             <p className="text-sm text-slate-400">
               LINES
             </p>
@@ -130,7 +139,7 @@ export default function Arena({game, online = false, rival}: {rival?: React.Reac
             <p className="text-3xl font-black">
               {game.totalAttack}
             </p>
-          </div>
+          </div>}
           <div className="touch-pad"><TouchControls game={game} /></div>
         </div>
 
@@ -141,7 +150,7 @@ export default function Arena({game, online = false, rival}: {rival?: React.Reac
             activeBlock={game.activeBlock}
           />
 
-          <ClearBurst burst={game.burst} />
+          <ClearBurst burst={display} />
 
           {!online && !game.playing && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 rounded-lg bg-black/70">
@@ -179,15 +188,15 @@ export default function Arena({game, online = false, rival}: {rival?: React.Reac
 
             <div className="space-y-3 text-sm font-bold">
               <p className="text-red-400">
-                攻撃 +{game.lastEffect.attack}
+                攻撃 +{attack}
               </p>
 
               <p className="text-blue-400">
-                防御 +{game.lastEffect.defense}
+                防御 +{defense}
               </p>
 
               <p className="text-green-400">
-                回復 +{game.lastEffect.heal}
+                回復 +{heal}
               </p>
             </div>
           </div>

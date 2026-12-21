@@ -44,7 +44,7 @@ function options(board:Board, start:ActiveBlock, self:PlayerStatus, level:Level)
           const e=calculateBattleEffect(clearedRows);
           const heal=level==="EASY"?e.heal:Math.min(e.heal,self.maxHp-self.hp);
           const guard=level==="EASY"?e.defense:Math.min(e.defense,self.maxShield-self.shield);
-          const value=[0,100,250,450,700][clearedCount]+3*e.attack+guard*3+
+          const value=[0,100,250,450,700][Math.min(4,clearedCount)]+3*e.attack+guard*3+
             heal*(level!=="EASY" && self.hp<=35?7:3)-cost(newBoard);
           choices.push({board:newBoard,value,actions:actions.slice()});
         }

@@ -10,6 +10,7 @@ import type {
   BattleEffect,
 } from "@/types/game";
 
+import { wall } from "@/lib/skills";
 import { getRandomBlock } from "@/lib/blocks";
 
 import {
@@ -39,13 +40,14 @@ interface GameState {
   lastEffect: BattleEffect;
   totalAttack: number;
   lines: number;
-  clears: BattleEffect[];
+  clears: (BattleEffect & {lines:number})[];
   burst: { rows: Board; indices: number[]; effect: BattleEffect } | null;
   gameOver: boolean;
   playing: boolean;
 }
 
 type Action =
+  | {type:"WALL";seed:number}
   | {type: 'SYNC'; player: PlayerStatus}
   | { type: "START"; first: Block; next: Block }
   | { type: "LEFT" }
@@ -117,7 +119,7 @@ function lockBlock(
     lastEffect:
       clearedCount > 0 ? effect : state.lastEffect,
     totalAttack: state.totalAttack + effect.attack,
-    clears: clearedCount ? [...state.clears, effect] : state.clears,
+    clears: clearedCount ? [...state.clears, {...effect,lines:clearedCount}] : state.clears,
     lines: state.lines + clearedCount,
     burst: clearedCount ? {
       rows: clearedRows,
@@ -160,6 +162,10 @@ function gameReducer(
 
   const block = state.activeBlock;
 
+  if(action.type==="WALL"){
+    const changed=wall(state.board,state.activeBlock,action.seed);
+    return changed ? {...state,...changed} : {...state,activeBlock:null,playing:false,gameOver:true};
+  }
   switch (action.type) {
     case "LEFT":
       return {
@@ -269,7 +275,8 @@ function gameReducer(
   }
 }
 
-export function useGame(paused = false) {
+export function useGame(paused = false, fast=false) {
+  const addWall=useCallback((seed:number)=>dispatch({type:"WALL",seed}),[]);
   const [state, dispatch] = useReducer(
     gameReducer,
     undefined,
@@ -328,10 +335,10 @@ export function useGame(paused = false) {
 
     const timer = setInterval(() => {
       moveDown();
-    }, 700);
+    }, fast?700/3:700);
 
     return () => clearInterval(timer);
-  }, [state.playing, moveDown, paused]);
+  }, [state.playing, moveDown, paused,fast]);
 
   // キーボード操作
   useEffect(() => {
@@ -415,6 +422,7 @@ export function useGame(paused = false) {
 
   return {
     ...state,
+    addWall,
     sync,
     startGame,
     moveLeft,
