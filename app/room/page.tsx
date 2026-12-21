@@ -18,7 +18,7 @@ export default function RoomPage() {
   if (room) return <Match room={room} />;
   return <main className="grid min-h-dvh place-items-center p-5">
     <section className="grid grid-cols-1 w-full max-w-sm gap-5 rounded-3xl border border-slate-700 bg-slate-900 p-7 text-center">
-      <h1 className="text-2xl font-black tracking-widest">BLOCK BATTLE</h1>
+      <h1 className="text-2xl font-black tracking-widest">BLOCK BATTLE <small className="text-xs text-cyan-300">R2</small></h1>
       <>
         <button disabled={busy} className="rounded-xl bg-blue-600 p-4 font-bold" onClick={() => connect(true)}>ルームを作成</button>
         <label className="grid gap-3 border-t border-slate-700 pt-5">合言葉で参加

@@ -15,7 +15,7 @@ export default function Match({room}: {room: Room}) {
   const [error,fail] = useState("");
   useEffect(() => {
     let stop: (()=>void) | undefined;
-    const report = (e: Error) => fail(e.message);
+    const report = (e: Error) => fail("[R2 / 部屋の監視] "+e.message);
     const unsub = onSnapshot(room.ref, snap => {
       const start = snap.data()?.started?.toMillis();
       if (!start || stop) return;
@@ -23,7 +23,7 @@ export default function Match({room}: {room: Room}) {
         {includeMetadataChanges:true}, list => {
           if (!list.metadata.fromCache)
             setState(score(start,list.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>d.data() as EventData)));
-        }, report);
+        }, e=>fail("[R2 / 対戦データ読取] "+e.message));
     },report);
     return () => { unsub(); stop?.(); };
   },[room]);
@@ -51,7 +51,7 @@ function Round({room,state,fail}: {room: Room; state: MatchState; fail:(msg:stri
   function send(kind: EventData["kind"], effect = {attack:0,defense:0,heal:0}) {
     queue.current = queue.current.then(async () => {
       await addDoc(collection(ref,"events"),{...effect,kind,round,side,at:serverTimestamp()});
-    }).catch(e=>fail(e.message));
+    }).catch(e=>fail("[R2 / 対戦データ送信] "+e.message));
     return queue.current;
   }
 
